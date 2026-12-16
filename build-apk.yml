@@ -1,0 +1,103 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Organize project structure
+        run: |
+          if [ ! -d "app/src/main" ]; then
+            mkdir -p app/src/main/java/com/puremusic/player/{model,data,service,ui/theme}
+            mkdir -p app/src/main/res/{values,drawable,mipmap-anydpi-v26}
+            [ -f AndroidManifest.xml ] && mv AndroidManifest.xml app/src/main/
+            [ -f strings.xml ] && mv strings.xml app/src/main/res/values/
+            [ -f themes.xml ] && mv themes.xml app/src/main/res/values/
+            [ -f ic_launcher_background.xml ] && mv ic_launcher_background.xml app/src/main/res/drawable/
+            [ -f ic_launcher_foreground.xml ] && mv ic_launcher_foreground.xml app/src/main/res/drawable/
+            [ -f ic_launcher.xml ] && mv ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/
+            [ -f ic_launcher_round.xml ] && mv ic_launcher_round.xml app/src/main/res/mipmap-anydpi-v26/
+            [ -f proguard-rules.pro ] && mv proguard-rules.pro app/
+            [ -f MainActivity.kt ] && mv MainActivity.kt app/src/main/java/com/puremusic/player/
+            [ -f Song.kt ] && mv Song.kt app/src/main/java/com/puremusic/player/model/
+            [ -f LyricsRepository.kt ] && mv LyricsRepository.kt app/src/main/java/com/puremusic/player/data/
+            [ -f LocalMusicScanner.kt ] && mv LocalMusicScanner.kt app/src/main/java/com/puremusic/player/data/
+            [ -f OnlineMusicRepository.kt ] && mv OnlineMusicRepository.kt app/src/main/java/com/puremusic/player/data/
+            [ -f PlaybackService.kt ] && mv PlaybackService.kt app/src/main/java/com/puremusic/player/service/
+            [ -f Theme.kt ] && mv Theme.kt app/src/main/java/com/puremusic/player/ui/theme/
+            [ -f PlayerViewModel.kt ] && mv PlayerViewModel.kt app/src/main/java/com/puremusic/player/ui/
+            [ -f MainScreen.kt ] && mv MainScreen.kt app/src/main/java/com/puremusic/player/ui/
+            cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+          android {
+              namespace = "com.puremusic.player"
+              compileSdk = 35
+              defaultConfig {
+                  applicationId = "com.puremusic.player"
+                  minSdk = 26
+                  targetSdk = 35
+                  versionCode = 3
+                  versionName = "1.2.0"
+              }
+              compileOptions {
+                  isCoreLibraryDesugaringEnabled = true
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+              buildFeatures { compose = true }
+          }
+          dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+              implementation("androidx.core:core-ktx:1.15.0")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+              implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+              implementation("androidx.activity:activity-compose:1.10.1")
+              implementation(platform("androidx.compose:compose-bom:2025.02.00"))
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-graphics")
+              implementation("androidx.compose.ui:ui-tooling-preview")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+              val media3Version = "1.9.0"
+              implementation("androidx.media3:media3-exoplayer:$media3Version")
+              implementation("androidx.media3:media3-session:$media3Version")
+              implementation("androidx.media3:media3-common:$media3Version")
+              implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
+              implementation("androidx.documentfile:documentfile:1.0.1")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
+          }
+          EOF
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PureMusic-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
