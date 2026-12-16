@@ -98,7 +98,7 @@ class OnlineMusicRepository(private val context: Context) {
             .takeIf { it in SUPPORTED_AUDIO_EXTS } ?: "mp3"
 
         val safeName = suggestedTitle
-            .replace(Regex("[\\\\/:*?"<>|]"), "_")
+            .replace(Regex("""[\\/:*?"<>|]"""), "_")
             .trim()
             .ifBlank { "track_${System.currentTimeMillis()}" }
         val fileName = if (safeName.lowercase().endsWith(".$ext")) safeName else "$safeName.$ext"
